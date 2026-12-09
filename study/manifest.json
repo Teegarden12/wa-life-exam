@@ -1,9 +1,9 @@
 {
   "name": "WA Life Study Guide",
   "short_name": "WA Study Guide",
-  "start_url": "./guide.html",
+  "start_url": "./",
   "scope": "./",
-  "id": "./guide.html",
+  "id": "./",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#14213d",

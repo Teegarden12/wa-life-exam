@@ -1,253 +1,28 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-  <meta name="description" content="Washington State Life Insurance Exam Prep — 360 questions, flashcards, and timed exam simulator">
-  <meta name="theme-color" content="#0f1117">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="WA Life Exam">
-  <title>WA Life Insurance Exam Prep</title>
-  <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=20261208b">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>WA Life Study Guide</title>
+<meta http-equiv="refresh" content="0; url=study/">
+<style>body{font:16px/1.5 system-ui,-apple-system,sans-serif;margin:0;padding:40px 20px;background:#fff;color:#14213d;text-align:center}a{color:#1d5fd1}</style>
 </head>
 <body>
-<div id="app">
-
-  <!-- NAV -->
-  <nav>
-    <div class="nav-brand">⚡ WA Life Exam</div>
-    <button class="nav-btn active" data-screen="home" onclick="showScreen('home')">Home</button>
-    <button class="nav-btn" data-screen="quiz" onclick="showScreen('quiz')">Quiz</button>
-    <button class="nav-btn" data-screen="flashcards" onclick="showScreen('flashcards')">Flashcards</button>
-    <button class="nav-btn" data-screen="exam" onclick="showScreen('exam')">Exam Sim</button>
-    <button class="nav-btn" data-screen="misses" onclick="showScreen('misses')">My Misses</button>
-    <button class="nav-btn" data-screen="dashboard" onclick="showScreen('dashboard')">Dashboard</button>
-  </nav>
-
-  <main>
-
-    <!-- HOME -->
-    <div id="screen-home" class="screen active">
-      <h1>WA Life Insurance Exam Prep</h1>
-      <p class="subtitle">Life only · 360 questions · 8 PSI content areas · Timed exam simulator</p>
-      <div id="home-stats"></div>
-      <div id="home-priority"></div>
-      <div class="card">
-        <h3>About this app</h3>
-        <p class="text-sm text-muted" style="margin-bottom:10px;">
-          Covers the <strong>Washington State Life (only) producer exam</strong> administered by PSI on behalf of the OIC.
-          The real exam is <strong>100 questions · 150 minutes · 70% passing score</strong>.
-        </p>
-        <div class="text-sm" style="display:grid;gap:8px;grid-template-columns:1fr 1fr;">
-          <div>✓ Quizzes by PSI content area or chapter</div>
-          <div>✓ 75 Flashcards — key terms &amp; definitions</div>
-          <div>✓ Mock exams weighted like the real test</div>
-          <div>✓ My Misses re-drills what you got wrong</div>
-          <div>✓ Scored by content area, like the state</div>
-          <div>✓ Works offline · installable to home screen</div>
-        </div>
-        <p class="text-sm text-muted" style="margin-top:12px;">
-          ⚠️ Progress is stored on <em>this device only</em>. Phone and computer progress do not sync.
-        </p>
-      </div>
-      <div class="card">
-        <h3>Quick Start</h3>
-        <div class="flex gap-2" style="flex-wrap:wrap;">
-          <button class="btn btn-primary" onclick="showScreen('quiz')">📝 Start a Chapter Quiz</button>
-          <button class="btn btn-outline" onclick="showScreen('exam')">⏱ Take the Exam Sim</button>
-          <button class="btn btn-outline" onclick="showScreen('flashcards')">🃏 Study Flashcards</button>
-          <a class="btn btn-outline" href="guide.html" style="text-decoration:none;">📖 Study Guide</a>
-        </div>
-      </div>
-    </div>
-
-    <!-- QUIZ -->
-    <div id="screen-quiz" class="screen">
-      <h1>Practice Quizzes</h1>
-      <p class="subtitle">Instant feedback after each answer. Anything you miss is queued in My Misses.</p>
-
-      <div id="quiz-browse">
-        <h2 style="margin:18px 0 4px;">By PSI content area</h2>
-        <p class="text-sm text-muted" style="margin-bottom:12px;">How the state actually scores you. The number after each is how many of the 100 exam questions come from it.</p>
-        <div id="quiz-area-list"></div>
-
-        <h2 style="margin:26px 0 4px;">By study chapter</h2>
-        <p class="text-sm text-muted" style="margin-bottom:12px;">The original teaching order — good for learning a topic start to finish.</p>
-        <div id="quiz-chapter-list"></div>
-      </div>
-
-      <div id="quiz-active" style="display:none;">
-        <div id="quiz-header">
-          <button class="btn btn-outline" onclick="exitQuiz()">← Back</button>
-          <span id="quiz-progress-text"></span>
-        </div>
-        <div class="question-card">
-          <div id="quiz-area-tag" class="text-sm text-muted" style="margin-bottom:6px;"></div>
-          <div class="question-text" id="quiz-question"></div>
-          <div class="options" id="quiz-options"></div>
-          <div class="explanation" id="quiz-explanation"></div>
-        </div>
-        <div id="quiz-controls">
-          <button class="btn btn-primary" id="quiz-next" style="display:none;" onclick="nextQuizQuestion()">Next →</button>
-          <button class="btn btn-success" id="quiz-finish" style="display:none;" onclick="finishQuiz()">Finish Quiz</button>
-        </div>
-      </div>
-
-      <div id="quiz-results" style="display:none;"></div>
-    </div>
-
-    <!-- FLASHCARDS -->
-    <div id="screen-flashcards" class="screen">
-      <h1>Flashcards</h1>
-      <p class="subtitle">Click any card to flip. Use arrows to navigate.</p>
-
-      <div class="filter-bar">
-        <select id="fc-chapter-filter" onchange="startFlashcards()">
-          <option value="0">All Chapters</option>
-        </select>
-        <button class="btn btn-outline" onclick="startFlashcards()">Shuffle</button>
-      </div>
-
-      <div class="flashcard-container">
-        <div class="flashcard" id="fc-card" onclick="flipCard()">
-          <div class="flashcard-face flashcard-front">
-            <div class="flashcard-label" id="fc-chapter-label"></div>
-            <div class="flashcard-term" id="fc-term"></div>
-          </div>
-          <div class="flashcard-face flashcard-back">
-            <div class="flashcard-label">Definition</div>
-            <div class="flashcard-def" id="fc-def"></div>
-          </div>
-        </div>
-      </div>
-      <div class="flashcard-hint">Tap card to flip</div>
-
-      <div class="flashcard-nav mt-4">
-        <button class="btn btn-outline" onclick="prevCard()">← Prev</button>
-        <span class="fc-counter" id="fc-counter"></span>
-        <button class="btn btn-outline" onclick="nextCard()">Next →</button>
-      </div>
-    </div>
-
-    <!-- EXAM -->
-    <div id="screen-exam" class="screen">
-
-      <div id="exam-setup">
-        <h1>Exam Simulator</h1>
-        <p class="subtitle">No feedback until the end. Timer auto-submits at zero. 70% to pass.</p>
-        <p class="text-sm text-muted mb-4">Real WA Life exam: 100 questions · 150 minutes · 70% passing score (PSI / OIC)</p>
-        <div class="exam-mode-grid">
-          <div class="mode-card" onclick="startExam('quick')">
-            <div class="mode-title">Quick</div>
-            <div class="mode-detail">25 questions<br>38 minutes</div>
-          </div>
-          <div class="mode-card" onclick="startExam('half')">
-            <div class="mode-title">Half Exam</div>
-            <div class="mode-detail">50 questions<br>75 minutes</div>
-          </div>
-          <div class="mode-card" onclick="startExam('full')">
-            <div class="mode-title">Full Exam</div>
-            <div class="mode-detail">100 questions<br>150 minutes</div>
-          </div>
-        </div>
-      </div>
-
-      <div id="exam-active" style="display:none;">
-        <div id="quiz-header">
-          <div class="flex gap-2" style="align-items:center;">
-            <span id="exam-progress-text" class="text-muted text-sm"></span>
-            <span id="exam-answered-count" class="text-muted text-sm"></span>
-          </div>
-          <div id="exam-timer"></div>
-        </div>
-
-        <div class="question-card">
-          <div class="question-text" id="exam-question"></div>
-          <div class="options" id="exam-options"></div>
-        </div>
-
-        <div id="quiz-controls">
-          <button class="btn btn-outline" id="exam-prev" onclick="examPrev()">← Prev</button>
-          <button class="btn btn-primary" id="exam-next" onclick="examNext()">Next →</button>
-          <button class="btn btn-success" id="exam-submit-btn" style="display:none;" onclick="submitExam()">Submit Exam</button>
-        </div>
-      </div>
-
-      <div id="exam-results" style="display:none;">
-        <div class="card">
-          <h2 class="text-center">Exam Results</h2>
-          <div id="exam-result-score" class="result-score"></div>
-          <div id="exam-result-badge" class="result-badge"></div>
-          <div id="exam-breakdown"></div>
-          <div class="flex gap-2 mt-4" style="justify-content:center;flex-wrap:wrap;">
-            <button class="btn btn-primary" onclick="renderExamHome();showScreen('exam')">New Exam</button>
-            <button class="btn btn-outline" onclick="showScreen('dashboard')">View Dashboard</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- MY MISSES -->
-    <div id="screen-misses" class="screen">
-      <h1>My Misses</h1>
-      <p class="subtitle">Every question you get wrong is queued here until you prove you know it.</p>
-      <div id="misses-body"></div>
-    </div>
-
-    <!-- DASHBOARD -->
-    <div id="screen-dashboard" class="screen">
-      <h1>Progress Dashboard</h1>
-      <p class="subtitle">Your accuracy by PSI content area and exam history. Progress is stored on this device only.</p>
-      <div id="dash-stats"></div>
-      <div class="card">
-        <h2>PSI Content Areas</h2>
-        <div id="dash-area-table"></div>
-      </div>
-      <div class="card">
-        <h2>Chapter Accuracy</h2>
-        <div id="dash-chapter-table"></div>
-      </div>
-      <div class="card">
-        <h2>Exam History</h2>
-        <div id="dash-history"></div>
-      </div>
-      <div class="card">
-        <h3 style="color:var(--red);">Reset Progress</h3>
-        <p class="text-sm text-muted mb-4">Clears all quiz accuracy data and exam history from this device.</p>
-        <button class="btn btn-danger" onclick="clearProgress()">Clear All Progress</button>
-      </div>
-    </div>
-
-  </main>
-</div>
-
-<!-- Load scripts -->
-<script src="js/storage.js?v=20261208b"></script>
-<script src="js/questions.js?v=20261208b"></script>
-<!-- Supplement loads AFTER questions.js (it concats onto QUESTIONS) and BEFORE app.js -->
-<script src="js/questions-supplement.js?v=20261208b"></script>
-<!-- areas.js tags every question with its PSI content area; must precede app.js -->
-<script src="js/areas.js?v=20261208b"></script>
-<script src="js/app.js?v=20261208b"></script>
+<p>The study guide has moved.<br><a href="study/">Open the WA Life study guide</a></p>
 <script>
-  // Register service worker
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js')
-      .catch(err => console.log('SW registration failed:', err));
-  }
-
-  // Ask the browser to keep our offline data. Safari evicts ordinary website
-  // storage after about a week of disuse, which is what silently breaks the
-  // app in airplane mode; persisted storage is exempt from that cleanup.
-  if (navigator.storage && navigator.storage.persist) {
-    navigator.storage.persisted()
-      .then(already => already ? true : navigator.storage.persist())
-      .catch(() => {});
-  }
+// The old exam app lived here. Drop its offline copy, then go to the guide.
+(async () => {
+  try {
+    if ('serviceWorker' in navigator) {
+      for (const r of await navigator.serviceWorker.getRegistrations())
+        if (!r.scope.includes('/study/')) await r.unregister();
+    }
+    if (window.caches) for (const k of await caches.keys())
+      if (k.startsWith('wa-life-exam-')) await caches.delete(k);
+  } catch (e) {}
+  location.replace('study/');
+})();
 </script>
 </body>
 </html>
