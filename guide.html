@@ -150,7 +150,25 @@ function renderTabs(){
   document.getElementById('tabs').innerHTML = VIEWS.map(v => `<a href="#${v.id}"${v.id===cur?' aria-current="page"':''}>${esc(v.label)} <span>${v.id==='misses'?misses.size:v.n}</span></a>`).join('');
 }
 const L = 'ABCD';
-function card(q, n){
+// Answer order is reshuffled every time a list is drawn (tab, mode, new set,
+// shuffle), and the same letter is never correct more than twice in a row.
+let ORD = new Map();
+function reorder(list){
+  ORD = new Map(); let prev = -1, run = 0;
+  for (const q of list) {
+    let v;
+    for (let t = 0; t < 20; t++) {
+      const p = shuffle(q.o.map((_,k) => k));
+      v = { o: p.map(k => q.o[k]), c: p.indexOf(q.c) };
+      if (!(run >= 2 && v.c === prev)) break;
+    }
+    run = v.c === prev ? run + 1 : 1; prev = v.c;
+    ORD.set(q.i, v);
+  }
+}
+const view = q => ORD.get(q.i) || { o: q.o, c: q.c };
+function card(q0, n){
+  const v = view(q0), q = { ...q0, o: v.o, c: v.c };
   const a = AREAS.find(x => x.k === q.a);
   const show = mode === 'study';
   const opts = q.o.map((t,k) => show
@@ -174,6 +192,7 @@ function render(){
     note = `${a.items} questions on the exam. ${qs.length} practice questions here.`;
     tools = '<button type="button" class="tool" id="mix">Shuffle</button>'; }
   if (v.shuffled) qs = v.shuffled;
+  reorder(qs);
   const body = qs.length ? qs.map((q,i) => card(q, i+1)).join('')
     : '<p class="empty">Nothing here yet. Switch to quiz mode and any question you miss will show up in this list.</p>';
   document.getElementById('list').innerHTML = `<div class="head"><h2>${esc(title)}</h2><span>${mode==='quiz'&&qs.length?`<span class="tally" id="tally">0 of ${qs.length} answered</span> `:''}${tools}</span><p>${esc(note)}</p></div>${body}`;
@@ -183,9 +202,9 @@ function render(){
 document.getElementById('list').addEventListener('click', e => {
   const b = e.target.closest('button.opt'); if (!b) return;
   const c = b.closest('.card'); if (c.classList.contains('show')) return;
-  const q = QS.find(x => x.i === +c.dataset.i), k = +b.dataset.k, ok = k === q.c;
+  const q = QS.find(x => x.i === +c.dataset.i), k = +b.dataset.k, cc = view(q).c, ok = k === cc;
   c.classList.add('show');
-  c.querySelectorAll('button.opt').forEach((o,j) => { o.disabled = true; if (j === q.c) o.classList.add('right'); else if (j === k) o.classList.add('wrong'); });
+  c.querySelectorAll('button.opt').forEach((o,j) => { o.disabled = true; if (j === cc) o.classList.add('right'); else if (j === k) o.classList.add('wrong'); });
   if (ok) misses.delete(q.i); else misses.add(q.i);
   saveMisses(); tally.done++; if (ok) tally.right++;
   const t = document.getElementById('tally'); if (t) t.textContent = `${tally.right} of ${tally.done} right`;

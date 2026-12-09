@@ -1,7 +1,7 @@
 // Service Worker — WA Life Insurance Exam Prep
 // Bump CACHE whenever the asset version strings below change.
-const CACHE = 'wa-life-exam-v9';
-const VER = '20261208a';
+const CACHE = 'wa-life-exam-v10';
+const VER = '20261208b';
 const ASSETS = [
   './',
   './index.html',

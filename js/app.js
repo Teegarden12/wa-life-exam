@@ -113,14 +113,14 @@ function beginQuiz(questions, label, retry) {
 
 window.startChapterQuiz = function(chId) {
   const ch = CHAPTERS.find(c => c.id === chId);
-  beginQuiz(shuffle(QUESTIONS.filter(q => q.ch === chId)).map(shuffleOptions),
+  beginQuiz(shuffleAll(shuffle(QUESTIONS.filter(q => q.ch === chId))),
             ch ? ch.name : 'Chapter', `startChapterQuiz(${chId})`);
 };
 
 window.startAreaQuiz = function(key) {
   const a = areaByKey(key);
   showScreen('quiz');
-  beginQuiz(shuffle(QUESTIONS.filter(q => q.area === key)).map(shuffleOptions),
+  beginQuiz(shuffleAll(shuffle(QUESTIONS.filter(q => q.area === key))),
             a ? a.name : key, `startAreaQuiz('${key}')`);
 };
 
@@ -242,7 +242,7 @@ function renderMissesHome() {
 
 window.startMissesDrill = function() {
   const ids = Storage.getMissedIds();
-  const qs = shuffle(QUESTIONS.filter(q => ids.includes(q.id))).map(shuffleOptions);
+  const qs = shuffleAll(shuffle(QUESTIONS.filter(q => ids.includes(q.id))));
   if (!qs.length) return;
   showScreen('quiz');
   beginQuiz(qs, 'My Misses', 'startMissesDrill()');
@@ -328,7 +328,7 @@ window.startExam = function(mode) {
   else if (mode === 'half') { count = 50; minutes = 75; }
   else { count = 100; minutes = 150; }
 
-  const qs = drawWeighted(count).map(shuffleOptions);
+  const qs = shuffleAll(drawWeighted(count));
   examState = {
     questions: qs,
     answers: new Array(qs.length).fill(null),
@@ -537,6 +537,23 @@ function shuffle(arr) {
 function shuffleOptions(q) {
   const order = shuffle(q.opts.map((_, i) => i));
   return { ...q, opts: order.map(i => q.opts[i]), correct: order.indexOf(q.correct) };
+}
+
+// Shuffle every question's options fresh, and never let the same letter be
+// correct more than twice in a row, so the answer has to be known, not guessed
+// from a pattern. Called each time a quiz or exam starts.
+const MAX_SAME_LETTER = 2;
+function shuffleAll(list) {
+  const out = [];
+  for (const q of list) {
+    let s = shuffleOptions(q);
+    const n = out.length;
+    const streak = n >= MAX_SAME_LETTER &&
+      out.slice(n - MAX_SAME_LETTER).every(p => p.correct === out[n - 1].correct);
+    for (let t = 0; streak && s.correct === out[n - 1].correct && t < 20; t++) s = shuffleOptions(q);
+    out.push(s);
+  }
+  return out;
 }
 
 // ── INIT ───────────────────────────────────────────────────────────
