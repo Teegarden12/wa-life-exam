@@ -49,29 +49,24 @@ function renderHome() {
       <div class="stat-card"><div class="stat-value" style="color:${missed ? 'var(--red)' : 'var(--green)'}">${missed}</div><div class="stat-label">To Re-Drill</div></div>
     </div>`;
 
-  // Priority list: where the recoverable points are, worst real-exam score first.
-  const rows = AREAS.map(a => {
-    const s = Storage.getAreaStats(a.key);
-    const realPct = Math.round((a.base / a.items) * 100);
-    return { a, s, realPct, gain: a.items - a.base };
-  }).sort((x, y) => y.gain - x.gain);
+  // Priority list: study order, focus 1 first.
+  const rows = AREAS.map(a => ({ a, s: Storage.getAreaStats(a.key) }))
+    .sort((x, y) => x.a.focus - y.a.focus);
 
   document.getElementById('home-priority').innerHTML = `
     <div class="card">
-      <h3>Where your points are</h3>
+      <h3>Where to focus</h3>
       <p class="text-sm text-muted" style="margin-bottom:12px;">
-        From your 08/17/2026 exam (53/100). Sorted by points you can win back. Tap an area to drill it.
+        Study order, top first. Exam = questions from that area on the real test. Tap an area to drill it.
       </p>
       <table class="breakdown-table">
-        <thead><tr><th>Content area</th><th>Exam</th><th>You</th><th>Practice</th><th>Gain</th></tr></thead>
+        <thead><tr><th>Content area</th><th>Exam</th><th>Practice</th></tr></thead>
         <tbody>
         ${rows.map(r => `
           <tr style="cursor:pointer" onclick="startAreaQuiz('${r.a.key}')">
             <td>${r.a.short}</td>
             <td>${r.a.items}</td>
-            <td style="color:${pctColor(r.realPct)}">${r.a.base}/${r.a.items}</td>
             <td style="color:${r.s.total ? pctColor(r.s.pct) : 'var(--muted)'}">${r.s.total ? r.s.pct + '%' : '—'}</td>
-            <td style="color:var(--accent);font-weight:700">+${r.gain}</td>
           </tr>`).join('')}
         </tbody>
       </table>
@@ -472,11 +467,9 @@ function renderDashboard() {
 
   const areaRows = AREAS.map(a => {
     const s = Storage.getAreaStats(a.key);
-    const realPct = Math.round((a.base / a.items) * 100);
     return `<tr>
       <td>${a.short}</td>
       <td>${a.items}</td>
-      <td style="color:${pctColor(realPct)}">${a.base}/${a.items}</td>
       <td>
         <div class="progress-bar" style="width:90px">
           <div class="progress-fill" style="width:${s.pct}%;background:${pctColor(s.pct)}"></div>
@@ -488,10 +481,10 @@ function renderDashboard() {
 
   document.getElementById('dash-area-table').innerHTML = `
     <p class="text-sm text-muted" style="margin-bottom:10px;">
-      "Real exam" is your 08/17/2026 score. "Practice" is your accuracy in this app.
+      "Items" is how many exam questions come from that area. "Practice" is your accuracy in this app.
     </p>
     <table class="breakdown-table">
-      <thead><tr><th>Content area</th><th>Items</th><th>Real exam</th><th>Practice</th><th>%</th></tr></thead>
+      <thead><tr><th>Content area</th><th>Items</th><th>Practice</th><th>%</th></tr></thead>
       <tbody>${areaRows}</tbody>
     </table>`;
 
