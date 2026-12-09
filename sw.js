@@ -1,10 +1,11 @@
 // Service Worker — WA Life Insurance Exam Prep
 // Bump CACHE whenever the asset version strings below change.
-const CACHE = 'wa-life-exam-v7';
+const CACHE = 'wa-life-exam-v8';
 const VER = '20260907a';
 const ASSETS = [
   './',
   './index.html',
+  './guide.html',
   './css/style.css?v=' + VER,
   './js/storage.js?v=' + VER,
   './js/questions.js?v=' + VER,
@@ -57,7 +58,7 @@ self.addEventListener('fetch', e => {
           return res;
         }).catch(() => {
           // Offline and uncached: navigations still get the app shell.
-          if (e.request.mode === 'navigate') return caches.match('./index.html');
+          if (e.request.mode === 'navigate') return caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./index.html'));
           return Response.error();
         });
       });
