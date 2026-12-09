@@ -1,11 +1,12 @@
 // Service Worker — WA Life Insurance Exam Prep
 // Bump CACHE whenever the asset version strings below change.
-const CACHE = 'wa-life-exam-v11';
+const CACHE = 'wa-life-exam-v12';
 const VER = '20261208b';
 const ASSETS = [
   './',
   './index.html',
   './guide.html',
+  './guide-manifest.json',
   './css/style.css?v=' + VER,
   './js/storage.js?v=' + VER,
   './js/questions.js?v=' + VER,
@@ -45,8 +46,10 @@ self.addEventListener('fetch', e => {
   // Pages (index.html, guide.html): network first, so with signal you always
   // get the newest version; the saved copy is used only when offline.
   if (e.request.mode === 'navigate') {
+    // Offline: the guide falls back to the guide, never to the exam app.
+    const isGuide = new URL(e.request.url).pathname.endsWith('/guide.html');
     const saved = () => caches.match(e.request, { ignoreSearch: true })
-      .then(r => r || caches.match('./index.html'));
+      .then(r => r || caches.match(isGuide ? './guide.html' : './index.html'));
     const net = fetch(e.request, { cache: 'no-store' }).then(res => {
       if (res && res.status === 200) {
         const clone = res.clone();
