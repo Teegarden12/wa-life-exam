@@ -72,7 +72,26 @@ footer{color:var(--soft);font-size:13px;padding:28px 0 48px}
  .card{padding:14px}
  .seg{display:flex}.seg button{flex:1;padding:11px 8px}
 }
-@media(prefers-reduced-motion:no-preference){.card.show .ans{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(-3px)}}}
+@media(prefers-reduced-motion:reduce){.track i{transition:none}}
+.prog{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:600;color:var(--soft);margin-top:16px}
+.track{height:6px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--ok);transition:width .2s}
+.ans b.ok{color:var(--ok)}.ans b.no{color:var(--red)}
+.nav{position:sticky;bottom:0;z-index:4;display:flex;gap:10px;background:var(--bg);border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom))}
+.nav .go{flex:1}.nav.end{position:static;border:0;flex-wrap:wrap}.nav.end>*{flex:1 1 200px}
+.go{border:0;background:var(--fill);color:var(--bg);font:700 17px/1.2 inherit;font-family:inherit;border-radius:10px;padding:14px 18px;min-height:52px;cursor:pointer}
+.go:disabled,.tool:disabled{opacity:.4;cursor:default}
+.grade{text-align:center;padding:26px 16px;border:1px solid var(--line);border-radius:12px;margin:16px 0}
+.grade span{font-size:14px;font-weight:600;color:var(--soft)}
+.grade b{display:block;font-size:clamp(60px,18vw,96px);line-height:1;font-weight:800;margin-top:6px}
+.grade.pass b{color:var(--ok)}.grade.fail b{color:var(--red)}
+.grade p{margin:12px auto 0;font-size:17px;max-width:40ch}
+.bh{font-size:16px;margin:18px 0 8px}.brk{display:grid;gap:10px;margin-bottom:8px}
+.br{display:grid;grid-template-columns:7.5em minmax(0,1fr) 7.5em;gap:10px;align-items:center;font-size:15px}
+.br span:last-child{text-align:right;white-space:nowrap;color:var(--soft)}
+.br .m{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.br .m i{display:block;height:100%;background:var(--ok)}.br .m i.lo{background:var(--red)}
+@media(max-width:600px){.bar{position:static}}
 </style>
 </head>
 <body>
@@ -151,11 +170,10 @@ function renderTabs(){
   document.getElementById('tabs').innerHTML = VIEWS.map(v => `<a href="#${v.id}"${v.id===cur?' aria-current="page"':''}>${esc(v.label)} <span>${v.id==='misses'?misses.size:v.n}</span></a>`).join('');
 }
 const L = 'ABCD';
-// Answer order is reshuffled every time a list is drawn (tab, mode, new set,
-// shuffle), and the same letter is never correct more than twice in a row.
-let ORD = new Map();
+// Answer order is reshuffled every time a set starts, and the same letter is
+// never correct more than twice in a row.
 function reorder(list){
-  ORD = new Map(); let prev = -1, run = 0;
+  const m = new Map(); let prev = -1, run = 0;
   for (const q of list) {
     let v;
     for (let t = 0; t < 20; t++) {
@@ -164,59 +182,133 @@ function reorder(list){
       if (!(run >= 2 && v.c === prev)) break;
     }
     run = v.c === prev ? run + 1 : 1; prev = v.c;
-    ORD.set(q.i, v);
+    m.set(q.i, v);
   }
+  return m;
 }
-const view = q => ORD.get(q.i) || { o: q.o, c: q.c };
-function card(q0, n){
-  const v = view(q0), q = { ...q0, o: v.o, c: v.c };
-  const a = AREAS.find(x => x.k === q.a);
-  const show = mode === 'study';
-  const opts = q.o.map((t,k) => show
-    ? `<li><div class="opt${k===q.c?' right':''}"><span class="b">${L[k]}</span><span>${esc(t)}</span></div></li>`
-    : `<li><button type="button" class="opt" data-k="${k}"><span class="b">${L[k]}</span><span>${esc(t)}</span></button></li>`).join('');
-  return `<article class="card${show?' show':''}" data-i="${q.i}">
-  <div class="meta">${n}. ${esc(a ? a.s : '')}${misses.has(q.i)?' · missed before':''}</div>
-  <p class="q">${esc(q.q)}</p><ul class="opts">${opts}</ul>
-  <p class="ans"><b>Answer ${L[q.c]}:</b> ${esc(q.o[q.c])}<br>${esc(q.r)}</p></article>`;
+const areaNote = (a, n) => `${a.items} questions on the exam. ${n} practice questions here.`;
+
+// One question at a time. R is the round being worked through.
+let R = null;
+function setFor(v){
+  if (v.id === 'drill') { newDrill(); return { list: drill, title: 'Weighted drill', tool: 'redo',
+    note: `${DRILL} questions mixed in priority order: ${PRI.map(a => `${a.s} ${a.take}`).join(', ')}.` }; }
+  if (v.id === 'misses') return { list: shuffle(QS.filter(q => misses.has(q.i))), title: 'My misses',
+    note: 'Every question you answer wrong in quiz mode lands here. Answer it right in quiz mode and it leaves the list.' };
+  const a = AREAS.find(x => x.k === v.k);
+  return { list: byArea(v.k), title: a.n, tool: 'mix', note: areaNote(a, byArea(v.k).length) };
 }
-function render(){
+function start(set, id){
+  R = { list: set.list, title: set.title, note: set.note, tool: set.tool, id, idx: 0, picks: {}, done: false, ord: reorder(set.list) };
+  draw();
+}
+function open(){ const v = current(); start(setFor(v), v.id); }
+const rightCount = () => Object.values(R.picks).filter(p => p.ok).length;
+const answered = () => Object.keys(R.picks).length;
+
+function question(){
+  const r = R, n = r.list.length, q = r.list[r.idx], v = r.ord.get(q.i), a = AREAS.find(x => x.k === q.a);
+  const p = r.picks[q.i], show = mode === 'study' || !!p;
+  const opts = v.o.map((t,k) => {
+    const inner = `<span class="b">${L[k]}</span><span>${esc(t)}</span>`;
+    if (!show) return `<li><button type="button" class="opt" data-k="${k}">${inner}</button></li>`;
+    const cls = k === v.c ? ' right' : (p && k === p.k ? ' wrong' : '');
+    return `<li><div class="opt${cls}">${inner}</div></li>`;
+  }).join('');
+  const last = r.idx === n - 1;
+  const label = !show ? 'Pick an answer' : last ? (mode === 'quiz' ? 'See my grade' : 'Finish') : 'Next';
+  const score = mode === 'quiz' ? `<span>${rightCount()} right of ${answered()}</span>` : '';
+  const verdict = p ? `<b class="${p.ok?'ok':'no'}">${p.ok ? 'Correct.' : 'Not quite.'}</b> ` : '';
+  return `<div class="prog"><span>Question ${r.idx+1} of ${n}</span>${score}</div>
+<div class="track"><i style="width:${((r.idx + (show?1:0)) / n * 100).toFixed(1)}%"></i></div>
+<article class="card${show?' show':''}">
+<div class="meta">${esc(a ? a.s : '')}${misses.has(q.i) && !p ? ' · missed before' : ''}</div>
+<p class="q">${esc(q.q)}</p><ul class="opts">${opts}</ul>
+<p class="ans">${verdict}<b>Answer ${L[v.c]}:</b> ${esc(v.o[v.c])}<br>${esc(q.r)}</p></article>
+<div class="nav"><button type="button" class="tool" id="prev"${r.idx===0?' disabled':''}>Back</button>
+<button type="button" class="go" id="next"${show?'':' disabled'}>${label}</button></div>`;
+}
+function grade(){
+  const r = R, n = r.list.length, right = rightCount(), pct = Math.round(right / n * 100), pass = pct >= 70;
+  const missed = r.list.filter(q => !(r.picks[q.i] && r.picks[q.i].ok)).length;
+  const parts = PRI.map(a => { const qs = r.list.filter(q => q.a === a.k);
+    return qs.length ? { s: a.s, t: qs.length, g: qs.filter(q => r.picks[q.i] && r.picks[q.i].ok).length } : null; }).filter(Boolean);
+  const rows = parts.length > 1 ? `<h3 class="bh">By category</h3><div class="brk">${parts.map(x => { const p = Math.round(x.g / x.t * 100);
+    return `<div class="br"><span>${esc(x.s)}</span><span class="m"><i class="${p>=70?'':'lo'}" style="width:${p}%"></i></span><span>${x.g} of ${x.t}, ${p}%</span></div>`; }).join('')}</div>` : '';
+  return `<div class="grade ${pass?'pass':'fail'}"><span>Your grade</span><b>${pct}%</b>
+<p>${right} of ${n} right. ${pass ? 'That is a passing score. PSI needs 70%.' : `PSI needs 70%. You are ${70 - pct} points short on this set.`}</p></div>${rows}
+<div class="nav end">${missed ? `<button type="button" class="go" id="retry">Retake the ${missed} I missed</button>` : ''}<button type="button" class="tool" id="again">${r.tool === 'redo' ? 'New set' : 'Start over'}</button></div>`;
+}
+function finished(){
+  return `<div class="grade"><span>All done</span><b>${R.list.length}</b><p>You read every question in this set. Switch to Quiz to answer them and get a percentage grade.</p></div>
+<div class="nav end"><button type="button" class="go" id="toquiz">Quiz me on these</button><button type="button" class="tool" id="again">Start over</button></div>`;
+}
+function draw(){
   renderTabs();
-  const v = current(); tally = {right:0, done:0};
-  let qs, title, note, tools = '';
-  if (v.id === 'drill') { if (!drill.length) newDrill(); qs = drill; title = 'Weighted drill';
-    note = `${DRILL} questions mixed in priority order: ${PRI.map(a => `${a.s} ${a.take}`).join(', ')}.`;
-    tools = '<button type="button" class="tool" id="redo">New set</button>'; }
-  else if (v.id === 'misses') { qs = QS.filter(q => misses.has(q.i)); title = 'My misses';
-    note = 'Every question you answer wrong in quiz mode lands here. Answer it right in quiz mode and it leaves the list.'; }
-  else { const a = AREAS.find(x => x.k === v.k); qs = byArea(v.k); title = a.n;
-    note = `${a.items} questions on the exam. ${qs.length} practice questions here.`;
-    tools = '<button type="button" class="tool" id="mix">Shuffle</button>'; }
-  if (v.shuffled) qs = v.shuffled;
-  reorder(qs);
-  const body = qs.length ? qs.map((q,i) => card(q, i+1)).join('')
-    : '<p class="empty">Nothing here yet. Switch to quiz mode and any question you miss will show up in this list.</p>';
-  document.getElementById('list').innerHTML = `<div class="head"><h2>${esc(title)}</h2><span>${mode==='quiz'&&qs.length?`<span class="tally" id="tally">0 of ${qs.length} answered</span> `:''}${tools}</span><p>${esc(note)}</p></div>${body}`;
-  const redo = document.getElementById('redo'); if (redo) redo.onclick = () => { newDrill(); render(); window.scrollTo({top: document.querySelector('.bar').offsetTop}); };
-  const mix = document.getElementById('mix'); if (mix) mix.onclick = () => { v.shuffled = shuffle(byArea(v.k)); render(); };
+  const r = R, n = r.list.length;
+  const tools = r.tool === 'redo' ? '<button type="button" class="tool" id="redo">New set</button>'
+    : r.tool === 'mix' ? '<button type="button" class="tool" id="mix">Shuffle</button>' : '';
+  // The set description shows on question 1 and the end screens only, to leave room for the question.
+  const head = `<div class="head"><h2>${esc(r.title)}</h2>${tools}${!n || r.done || r.idx === 0 ? `<p>${esc(r.note)}</p>` : ''}</div>`;
+  const body = !n ? '<p class="empty">Nothing here yet. Switch to quiz mode and any question you miss will show up in this list.</p>'
+    : r.done ? (mode === 'quiz' ? grade() : finished()) : question();
+  document.getElementById('list').innerHTML = head + body;
+  const on = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = f; };
+  on('prev', () => go(-1));
+  on('next', () => go(1));
+  on('redo', () => { open(); toTop(); });
+  on('mix', () => { const v = current(); start({ ...setFor(v), list: shuffle(byArea(v.k)) }, v.id); toTop(); });
+  on('retry', () => { const o = R; start({ list: shuffle(o.list.filter(q => !(o.picks[q.i] && o.picks[q.i].ok))),
+    title: 'Retake: ' + o.title.replace(/^Retake: /, ''), note: 'Only the questions you missed last round.' }, o.id); toTop(); });
+  on('again', () => { if (R.tool === 'redo') open(); else start(R, R.id); toTop(); });
+  on('toquiz', () => setMode('quiz'));
+}
+function go(d){
+  const r = R, n = r.list.length;
+  if (d > 0 && r.idx === n - 1) r.done = true; else r.idx = Math.max(0, Math.min(n - 1, r.idx + d));
+  draw(); toTop();
+}
+// If the answer and reason sit under the pinned Next bar, slide the page up so
+// they show, but never so far that the top of the question card is hidden.
+function showAnswer(){
+  const a = document.querySelector('.card.show .ans'), nav = document.querySelector('.nav:not(.end)');
+  if (!a || !nav) return;
+  const room = a.closest('.card').getBoundingClientRect().top - barH() - 8;
+  const d = Math.min(a.getBoundingClientRect().bottom - nav.getBoundingClientRect().top + 10, room);
+  if (d > 0) scrollBy({ top: d });
+}
+// Keep the question at the top of the screen, just under the tab bar when it is pinned (wide screens).
+const barH = () => { const b = document.querySelector('.bar'); return getComputedStyle(b).position === 'sticky' ? b.offsetHeight : 0; };
+function toTop(){
+  const y = document.getElementById('list').getBoundingClientRect().top + scrollY - barH();
+  if (scrollY > y) scrollTo({ top: y });
+  showAnswer();
 }
 document.getElementById('list').addEventListener('click', e => {
-  const b = e.target.closest('button.opt'); if (!b) return;
-  const c = b.closest('.card'); if (c.classList.contains('show')) return;
-  const q = QS.find(x => x.i === +c.dataset.i), k = +b.dataset.k, cc = view(q).c, ok = k === cc;
-  c.classList.add('show');
-  c.querySelectorAll('button.opt').forEach((o,j) => { o.disabled = true; if (j === cc) o.classList.add('right'); else if (j === k) o.classList.add('wrong'); });
+  const b = e.target.closest('button.opt'); if (!b || !R || R.done) return;
+  const q = R.list[R.idx]; if (R.picks[q.i]) return;
+  const k = +b.dataset.k, ok = k === R.ord.get(q.i).c;
+  R.picks[q.i] = { k, ok };
   if (ok) misses.delete(q.i); else misses.add(q.i);
-  saveMisses(); tally.done++; if (ok) tally.right++;
-  const t = document.getElementById('tally'); if (t) t.textContent = `${tally.right} of ${tally.done} right`;
-  renderTabs();
+  saveMisses(); draw(); showAnswer();
 });
-function setMode(m){ mode = m; ls.set(MKEY, m);
+addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || !R) return;
+  const k = e.key.toLowerCase(), click = id => { const b = document.getElementById(id); if (b && !b.disabled) { e.preventDefault(); b.click(); } };
+  if (k === 'arrowright') click('next');
+  else if (k === 'arrowleft') click('prev');
+  else { const i = '1234'.indexOf(k) >= 0 ? '1234'.indexOf(k) : 'abcd'.indexOf(k);
+    if (i >= 0) { const o = document.querySelector(`button.opt[data-k="${i}"]`); if (o) o.click(); } }
+});
+function setMode(m){
+  const changed = m !== mode; mode = m; ls.set(MKEY, m);
   document.getElementById('m-study').setAttribute('aria-pressed', m === 'study');
-  document.getElementById('m-quiz').setAttribute('aria-pressed', m === 'quiz'); render(); }
+  document.getElementById('m-quiz').setAttribute('aria-pressed', m === 'quiz');
+  if (!R) open(); else if (changed) { start(R, R.id); toTop(); }
+}
 document.getElementById('m-study').onclick = () => setMode('study');
 document.getElementById('m-quiz').onclick = () => setMode('quiz');
-addEventListener('hashchange', () => { render(); window.scrollTo({top: document.querySelector('.bar').offsetTop}); });
+addEventListener('hashchange', () => { open(); window.scrollTo({top: document.querySelector('.bar').offsetTop}); showAnswer(); });
 setMode(mode);
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
