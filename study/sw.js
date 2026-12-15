@@ -1,7 +1,7 @@
 // Service worker for the WA Life study guide (scope: /wa-life-exam/study/).
 // Pages load from the network when there is signal (so updates show at once)
 // and from the saved copy when there is not. Bump CACHE on every release.
-const CACHE = 'wa-study-v4';
+const CACHE = 'wa-study-v5';
 const ASSETS = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
